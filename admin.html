@@ -351,7 +351,8 @@
         <label for="evNotes">Notes <span class="opt">(optional)</span></label>
         <textarea id="evNotes" placeholder="e.g. Bring cash. Doors open 7pm."></textarea>
         <label class="check"><input id="evClosed" type="checkbox"> <span>Registration closed <span class="opt">(players can only pull out)</span></span></label>
-        <label class="check test-check"><input id="evTest" type="checkbox"> <span>🧪 Test event <span class="opt">(only Overseers can see it, alerts only go to Overseers, results don’t count in the league)</span></span></label>
+        <label class="check test-check"><input id="evTest" type="checkbox"> <span>🧪 Test event <span class="opt">(hidden from league members unless you open it below; alerts only go to Overseers; results never count in the league)</span></span></label>
+        <label class="check test-check hidden" id="evOpenWrap"><input id="evOpen" type="checkbox"> <span>🎄 League members can join too <span class="opt">(they’ll see it in the lobby as a friendly; it still doesn’t count)</span></span></label>
         <div id="evGuestWrap" class="hidden guest-wrap">
           <label for="evGuest">🎟️ Guest code <span class="opt">(optional: friends outside the league sign up with this and see only this game)</span></label>
           <input id="evGuest" type="text" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. XMAS-GAME">
@@ -937,7 +938,7 @@
     $('evList').innerHTML = events.length ? events.map(ev => {
       const n = taken[ev.id] || 0;
       return '<li><div class="info">' +
-        '<div class="fmt">' + (FMT_NAME[ev.format] || 'Freezeout') + (ev.is_test ? ' <span class="status test">🧪 Test</span>' : '') + '</div>' +
+        '<div class="fmt">' + (FMT_NAME[ev.format] || 'Freezeout') + (ev.is_test ? ' <span class="status test">' + (ev.open_to_members ? '🎄 Friendly' : '🧪 Test') + '</span>' : '') + '</div>' +
         '<div class="d">' + (ev.name ? esc(ev.name) + ' · ' : '') + niceDate(ev.event_date) + '</div>' +
         '<div class="v">' + esc([ev.is_final ? '🏆 The Last Draw' : '', ev.venue, !ev.is_final && ev.buy_in != null ? '£' + Number(ev.buy_in) : ''].filter(Boolean).join(' · ') || 'No venue yet') + '</div>' +
         '<div class="places">' + n + (ev.max_players ? ' of ' + ev.max_players : '') + ' riding in</div></div>' +
@@ -1050,7 +1051,7 @@
     $('evSave').textContent = 'Create event'; $('evSave').dataset.label = '';
     $('evStatusWrap').classList.add('hidden');
     $('evCancelEdit').classList.add('hidden');
-    $('evGuest').value = ''; paintGuest();
+    $('evGuest').value = ''; $('evOpen').checked = false; paintGuest();
     $('evDelete')?.remove();
   }
 
@@ -1068,6 +1069,7 @@
     $('evMax').value = ev.max_players ?? '';
     $('evClosed').checked = !!ev.registration_closed;
     $('evTest').checked = !!ev.is_test;
+    $('evOpen').checked = !!ev.open_to_members;
     $('evGuest').value = '';
     if (guestReady && ev.is_test) db.rpc('event_guest_code', { p_event: ev.id }).then(({ data }) => { if ($('evId').value === String(ev.id)) $('evGuest').value = data || ''; });
     paintGuest();
@@ -1136,6 +1138,7 @@
       final_table_size: !hu && segVal('evMulti') === '1' ? Math.min(10, Math.max(2, Number($('evFinalAt').value) || 9)) : null,
       registration_closed: $('evClosed').checked,
       ...(testReady ? { is_test: $('evTest').checked } : {}),
+      ...(openReady ? { open_to_members: $('evTest').checked && $('evOpen').checked } : {}),
       event_date: $('evDate').value,
       start_time: $('evTime').value || null,
       arrival_time: $('evArrive').value || null,
@@ -1175,7 +1178,7 @@
     if (error) return msg('evMsg', 'Couldn’t save: ' + error.message);
 
     resetEventForm();
-    msg('evMsg', (id ? '✓ Event updated.' : row.is_test ? '✓ Test event created.' : '✓ Event created. It’s now showing on the home page.') + guestNote, guestNote.startsWith(' But') ? 'error' : 'ok');
+    msg('evMsg', (id ? '✓ Event updated.' : row.is_test ? (row.open_to_members ? '✓ Friendly created. League members can see it in the lobby.' : '✓ Test event created.') : '✓ Event created. It’s now showing on the home page.') + guestNote, guestNote.startsWith(' But') ? 'error' : 'ok');
     await loadEvents();
   };
 
@@ -1715,11 +1718,13 @@
   // ================= TEST MODE (part 30) =================
   let testReady = false;          // part 30 has been run
   let guestReady = false;         // part 32 has been run (guest codes)
-  function paintGuest() { $('evGuestWrap').classList.toggle('hidden', !(guestReady && testReady && $('evTest').checked)); }
+  let openReady = false;          // part 33 has been run (friendlies open to members)
+  function paintGuest() { $('evOpenWrap').classList.toggle('hidden', !(openReady && testReady && $('evTest').checked)); $('evGuestWrap').classList.toggle('hidden', !(guestReady && testReady && $('evTest').checked)); }
   $('evTest').addEventListener('change', paintGuest);
   async function loadTestMode() {
     const { data, error } = await db.from('league_settings').select('test_mode').maybeSingle();
     testReady = !error && !!data && ('test_mode' in data);
+    db.from('events').select('open_to_members').limit(1).then(({ error: oe }) => { openReady = !oe; paintGuest(); });
     db.rpc('event_guest_code', { p_event: 0 }).then(({ error: ge }) => { guestReady = !ge; paintGuest(); });
     if (!testReady) { $('testModeCard').classList.add('hidden'); $('evTest').closest('label').classList.add('hidden'); return; }
     setSeg('testModeSeg', data.test_mode ? '1' : '0'); paintTestBanner(data.test_mode);

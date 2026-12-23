@@ -1735,6 +1735,12 @@
   }
   .test-banner { display: block; max-width: 560px; margin: 0 auto 10px; padding: 10px 14px; border-radius: 12px; background: #4b2a8a; color: #fff;
     font: 600 14px 'Inter', sans-serif; text-align: center; text-decoration: none; }
+  .ev-pick { display: flex; gap: 8px; margin: 0 0 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ev-pick.hidden { display: none; }
+  .ev-pick button { flex: 1 1 0; min-width: 132px; min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 1.5px solid rgba(58,32,19,.22); background: rgba(58,32,19,.05); color: #3A2013; text-align: left; cursor: pointer; font-family: inherit; }
+  .ev-pick button b { display: block; font-size: 14px; line-height: 1.25; }
+  .ev-pick button small { display: block; font-size: 12px; margin-top: 2px; opacity: .8; }
+  .ev-pick button.on { background: #3A2013; border-color: #E5702F; color: #F6EAD5; }
   .test-ev { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(120,90,200,.12); border: 1px dashed #9c86d6; color: #4b2a8a; font-size: 14px; }
   /* iPhones on iOS 26 blur the strip just under the status bar (Apple's effect, web pages can't turn it off),
      so on the home-screen app the pinned bar sits a little lower, clear of it, with solid colour above */
@@ -1933,6 +1939,7 @@
       </div>
       <div class="card section" id="eventCard">
         <div class="section-title" id="eventTitle" data-t="nextEvent">Next event</div>
+        <div id="eventPick" class="ev-pick hidden" role="group" aria-label="Choose a game"></div>
         <div id="eventBody"><div class="skel-card" aria-label="Loading"><span class="skel h"></span><span class="skel w90"></span><span class="skel w75"></span><span class="skel w60"></span></div></div>
       </div>
       <div id="prizeCard" class="card section prize-card hidden"></div>
@@ -2633,7 +2640,7 @@
     ]);
     const err = evR.error || resR.error || lgR.error;
     if (err) { $('histContent').innerHTML = '<div class="card section"><p class="empty">Couldn\u2019t load results: ' + esc(err.message) + '</p></div>'; return; }
-    hist = { events: evR.data || [], results: resR.data || [], league: lgR.data || [], best_n: setR.data?.best_n ?? 4, pots: {}, won: {} };
+    hist = { events: (evR.data || []).filter(e => !e.is_test || me.is_admin),   /* friendlies stay out of members' results */  results: resR.data || [], league: lgR.data || [], best_n: setR.data?.best_n ?? 4, pots: {}, won: {} };
     // Prize money for each night (part 12). Quietly skipped if not set up.
     const pots = await Promise.all(hist.events.map(ev => db.rpc('event_pot', { p_event: ev.id }).then(r => r.error ? null : r.data, () => null)));
     hist.events.forEach((ev, i) => {
@@ -3061,7 +3068,7 @@
     const card = $('rateCard');
     const since = new Date(Date.now() - 7 * 864e5); const iso = since.getFullYear() + '-' + String(since.getMonth() + 1).padStart(2, '0') + '-' + String(since.getDate()).padStart(2, '0');
     const { data: evs, error } = await db.from('events').select('*').eq('status', 'completed').gte('event_date', iso).order('event_date', { ascending: false });
-    const list = (evs || []).filter(e => !e.is_final);
+    const list = (evs || []).filter(e => !e.is_final && !(e.is_test && !me.is_admin));      // friendlies aren't rated
     if (error || !list.length) { card.classList.add('hidden'); return; }
     const { data: myRes } = await db.from('results').select('event_id').eq('player_id', me.id).in('event_id', list.map(e => e.id));
     const ev = list.find(e => (myRes || []).some(r => r.event_id === e.id));
@@ -3305,12 +3312,12 @@
     if (me && me.guest) return;                                     // guests don't see the league
     const card = $('calCard');
     const [eR, pR] = await Promise.all([
-      db.from('events').select('id, name, event_date, start_time, venue, status, is_final').neq('status', 'cancelled'),
+      db.from('events').select('*').neq('status', 'cancelled'),
       db.from('polls').select('id, kind, title, closes_at, closed_at').eq('kind', 'date')
     ]);
     const items = [];
-    (eR.data || []).forEach(e => items.push({ date: e.event_date, kind: e.is_final ? 'final' : e.status === 'completed' ? 'played' : 'confirmed',
-      title: e.name || (e.is_final ? 'The Last Draw' : 'Showdown'), sub: [niceTime(e.start_time), e.venue].filter(Boolean).join(' · ') }));
+    (eR.data || []).filter(e => !(e.is_test && e.status === 'completed')).forEach(e => items.push({ date: e.event_date, kind: e.is_final ? 'final' : e.status === 'completed' ? 'played' : 'confirmed',
+      title: e.name || (e.is_final ? 'The Last Draw' : 'Showdown'), sub: [e.is_test ? 'Friendly' : '', niceTime(e.start_time), e.venue].filter(Boolean).join(' · ') }));
     const polls = pR.error ? [] : (pR.data || []).filter(p => !p.closed_at || Date.now() - Date.parse(p.closed_at) < 60 * 864e5);
     if (polls.length) {
       const { data: opts } = await db.from('poll_options').select('id, poll_id, label, opt_date').in('poll_id', polls.map(p => p.id));
@@ -3367,8 +3374,9 @@
     if (me && me.guest) return;                                     // guests don't see the league
     const card = $('prizeCard');
     const since = new Date(Date.now() - 3 * 864e5); const iso = since.getFullYear() + '-' + String(since.getMonth() + 1).padStart(2, '0') + '-' + String(since.getDate()).padStart(2, '0');
-    const { data: evs } = await db.from('events').select('*').eq('status', 'completed').gte('event_date', iso).order('event_date', { ascending: false }).limit(1);
-    const ev = evs && evs[0];
+    const { data: evs } = await db.from('events').select('*').eq('status', 'completed').gte('event_date', iso).order('event_date', { ascending: false }).limit(10);
+    const { data: mineR } = (evs || []).some(e => e.is_test) ? await db.from('results').select('event_id').eq('player_id', me.id).in('event_id', evs.map(e => e.id)) : { data: [] };
+    const ev = (evs || []).find(e => !e.is_test || me.is_admin || (mineR || []).some(r => r.event_id === e.id));      // a friendly's winners: only for those who played
     if (!ev) { card.classList.add('hidden'); return; }
     const [rr, pr] = await Promise.all([
       db.from('results').select('player_id, position, knockouts').eq('event_id', ev.id),
@@ -3442,16 +3450,28 @@
       .eq('status', 'upcoming')
       .gte('event_date', todayStr())
       .order('event_date', { ascending: true })
-      .limit(1);
+      .limit(20);
 
     if (error) { box.innerHTML = '<p class="empty">Couldn’t load the event: ' + esc(error.message) + '</p>'; return; }
     if (!events || !events.length) {
-      currentEvent = null;
+      currentEvent = null; paintEventPick([]);
       box.innerHTML = '<p class="empty">' + (me && me.guest ? 'Your game has finished, or it hasn\u2019t been set up yet. Thanks for playing, partner!' : T.noEvent) + '</p>';
       return;
     }
-    currentEvent = events[0];
+    // The next league game, plus any friendlies this person can see (part 33)
+    const league = events.find(e => !e.is_test), shown = events.filter(e => e.is_test || e === league);
+    currentEvent = shown.find(e => e.id === pickedEvent) || shown[0];
+    paintEventPick(shown);
     await renderEvent();
+  }
+  let pickedEvent = null;
+  function paintEventPick(list) {
+    const bar = $('eventPick');
+    bar.classList.toggle('hidden', list.length < 2);
+    bar.innerHTML = list.length < 2 ? '' : list.map(e => '<button type="button" data-ev="' + e.id + '" class="' + (e === currentEvent ? 'on' : '') + '" aria-pressed="' + (e === currentEvent) + '">' +
+      '<b>' + (e.is_test ? (e.open_to_members ? '🎄 ' : '🧪 ') : '🏆 ') + esc(e.name || (e.is_test ? 'Friendly' : 'League game')) + '</b><small>' + (e.is_test ? (e.open_to_members ? 'Friendly' : 'Test') : 'League') + ' · ' +
+      new Date(e.event_date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + '</small></button>').join('');
+    bar.querySelectorAll('button').forEach(b => b.onclick = () => { pickedEvent = Number(b.dataset.ev); loadEvent(); });
   }
 
   async function renderEvent() {
@@ -3549,6 +3569,7 @@
       formatBox(ev) +
       (ev.notes ? '<div class="ev-notes">' + esc(ev.notes) + '</div>' : '') +
       (ev.is_test ? (me && me.guest ? '<div class="test-ev">🎄 <b>Friendly game.</b> Just for fun: nothing here counts towards the Gunslinger league.</div>'
+        : ev.open_to_members ? '<div class="test-ev">🎄 <b>Friendly game.</b> League members and guests are welcome. Results won’t count towards the league, stats or ratings.</div>'
         : '<div class="test-ev">🧪 <b>Test event.</b> Only Overseers (and anyone with its guest code) can see it, alerts only go to Overseers, and results won’t count in the league.</div>') : '') +
       (ev.host_id && ev.host_id === me.id && ev.status === 'upcoming' ? '<div class="host-edit"><span>🏠 You’re hosting this one.</span><button type="button" id="hostEdit">✏️ Edit the details</button></div>' : '') +
       placeLine +
