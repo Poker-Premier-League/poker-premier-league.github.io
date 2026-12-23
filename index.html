@@ -1191,6 +1191,9 @@
   .radar .shape { fill-opacity: .45; stroke-width: 2.5; }
   .radar .lbl text { font: 600 13px 'Oswald', sans-serif; fill: #3A2013; letter-spacing: .3px; }
   .radar .lbl .rv { font: 400 14px 'Anton', Impact, sans-serif; fill: #C9561F; }
+  /* Guests (part 32) see their one game: no league tabs, messages, notifications or player list */
+  body.is-guest .tabbar, body.is-guest .tabband, body.is-guest #msgBtn, body.is-guest #notifCard, body.is-guest .hfilter,
+  body.is-guest #prizeCard, body.is-guest #rateCard, body.is-guest #pollCard, body.is-guest #calCard, body.is-guest #feeCard, body.is-guest #reviewCard { display: none !important; }
   .ptype-foot { font-size: 12px; opacity: .7; text-align: center; margin: 4px 0 0; }
   .radar .rl { cursor: pointer; outline: none; }
   .radar .rl rect { fill: rgba(229,112,47,0); stroke: rgba(201,86,31,0); stroke-width: 1.5; }
@@ -2270,6 +2273,7 @@
   });
 
   const $ = (id) => document.getElementById(id);
+  const whoTicks = () => (me && me.guest) ? 'The organiser' : 'Alex or Phill';   // guests (part 32) don't know the Overseers
 
   // ---- Messages ----
   function showMsg(text, type) {
@@ -2284,7 +2288,7 @@
     if (t.includes('invalid login')) return 'Email or password is wrong. Try again.';
     if (t.includes('already registered') || t.includes('already been registered')) return 'That email already has an account. Use Log in instead.';
     if (t.includes('password') && t.includes('6')) return 'Password must be at least 6 characters.';
-    if (t.includes('invalid invite') || t.includes('database error saving new user')) return "That invite code isn't right. Check with Alex or Phill.";
+    if (t.includes('invalid invite') || t.includes('database error saving new user')) return "That invite code isn't right. Check with whoever gave it to you.";
     if (t.includes('email') && t.includes('invalid')) return 'That email address doesn’t look right.';
     if (t.includes('rate limit') || t.includes('too many')) return 'Too many tries. Wait a minute and try again.';
     if (t.includes('failed to fetch') || t.includes('network')) return 'Can’t connect. Check your internet and try again.';
@@ -2355,15 +2359,21 @@
       ({ data: profile, error } = await db.from('profiles').select('display_name, nickname, is_admin, approved').eq('id', user.id).maybeSingle());
     }
 
-    if (error || !profile || !profile.approved) {
+    let guestEvent = null;                                          // part 32: a guest of one game
+    if (!error && profile && !profile.approved) {
+      const { data: g } = await db.rpc('my_guest_event');
+      if (g) guestEvent = g;
+    }
+    if (error || !profile || (!profile.approved && !guestEvent)) {
       await db.auth.signOut();
       showScreen('auth');
       showMsg(error ? friendlyError(error) : 'Your account isn’t active. Speak to Alex or Phill.');
       return;
     }
-    if (!siteOpen && !profile.is_admin) { showComingSoon(true); return; }
-    $('soonBanner').classList.toggle('hidden', siteOpen);
-    me = { id: user.id, ...profile };
+    if (!siteOpen && !profile.is_admin && !guestEvent) { showComingSoon(true); return; }
+    $('soonBanner').classList.toggle('hidden', siteOpen || !!guestEvent);
+    me = { id: user.id, ...profile, guest: !!guestEvent, guest_event: guestEvent };
+    document.body.classList.toggle('is-guest', !!guestEvent);
     const { data: ts, error: tsErr } = await db.from('profiles').select('table_style').eq('id', user.id).maybeSingle();   // part 16
     if (!tsErr && ts) me.table_style = ts.table_style;
     $('whoName').textContent = profile.display_name;
@@ -2377,19 +2387,20 @@
     paintViewAs();
     showScreen('home');
     await Promise.all([loadEvent(), loadLeague(), loadWall()]);
-    const start = (location.hash.match(/^#(lobby|league|lastdraw|results|wall)/) || [])[1] || 'lobby';
+    const start = me.guest ? 'lobby' : (location.hash.match(/^#(lobby|league|lastdraw|results|wall)/) || [])[1] || 'lobby';
     const openMsgs = /^#messages/.test(location.hash);
     showPanel(start, { noScroll: true });
     loadMessages();
     refreshNotifUI();
     if (openMsgs) openMessages();
-    else if ('can_host' in me && (me.can_host == null || me.has_chips == null) && !profileAskedLater()) openProfile(true);   // the sign-up questions
+    else if (!me.guest && 'can_host' in me && (me.can_host == null || me.has_chips == null) && !profileAskedLater()) openProfile(true);   // the sign-up questions
   }
 
   // ---- Tabs (tap or swipe) ----
   const TABS = ['lobby', 'league', 'lastdraw', 'results', 'wall'];
   let currentTab = 'lobby';
   function showPanel(name, opts = {}) {
+    if (me && me.guest) name = 'lobby';                               // guests only have their game
     currentTab = name;
     document.querySelectorAll('.tabbar button').forEach(b => {
       const on = b.dataset.tab === name;
@@ -2511,6 +2522,7 @@
       (noCaption ? '' : '<div class="pc">' + esc(m.caption || '') + '</div>' + (m.taken_on ? '<div class="pd">' + memDate(m) + '</div>' : '')) + '</button>';
   }
   async function loadWall() {
+    if (me && me.guest) return;                                     // guests don't see the league
     const { data, error } = await db.from('memories').select('*').order('taken_on', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false });
     if (error) { $('wallGrid').innerHTML = '<p class="empty light">Couldn\u2019t load the wall: ' + esc(error.message) + '</p>'; return; }
     memories = data || [];
@@ -2612,6 +2624,7 @@
   // ---- Results tab: every event, or one player's history ----
   let hist = null;  // { events, results, league, settings }
   async function loadHistory() {
+    if (me && me.guest) return;                                     // guests don't see the league
     const [evR, resR, lgR, setR] = await Promise.all([
       db.from('events').select('*').eq('status', 'completed').order('event_date', { ascending: false }),
       db.from('player_results').select('*'),
@@ -2686,6 +2699,7 @@
   }
   function paintHistChips() { /* the Results tab uses the drop-down now */ }
   function paintLobbyChips() {
+    if (me && me.guest) return;                                     // guests don't see the league
     $('lobbyChips').innerHTML = chipsHtml('');
     $('lobbyChips').querySelectorAll('[data-who]').forEach(b => b.onclick = () => {
       openPlayerHistory(b.dataset.who);
@@ -2913,6 +2927,7 @@
   // ---- The Last Draw (phase 5): the season final ----
   let ldInfo = null;
   async function loadLastDraw() {
+    if (me && me.guest) return;                                     // guests don't see the league
     const box = $('ldBody');
     if (!lastLeague) await loadLeague();
     const [infoR, ldpR] = await Promise.all([db.rpc('last_draw_info'), db.from('last_draw_players').select('player_id, kind, season')]);
@@ -3042,6 +3057,7 @@
   ];
   let ballot = null;     // { ev, players: [ids], mine: {pid: {tf..}}, cur: pid|null, draft: {} }
   async function loadRateCard() {
+    if (me && me.guest) return;                                     // guests don't see the league
     const card = $('rateCard');
     const since = new Date(Date.now() - 7 * 864e5); const iso = since.getFullYear() + '-' + String(since.getMonth() + 1).padStart(2, '0') + '-' + String(since.getDate()).padStart(2, '0');
     const { data: evs, error } = await db.from('events').select('*').eq('status', 'completed').gte('event_date', iso).order('event_date', { ascending: false });
@@ -3237,6 +3253,7 @@
   // ---- Polls (phase 6): dates, venues and formats ----
   const POLL_ICON = { date: '📅', venue: '🏠', format: '🎲' };
   async function loadPolls() {
+    if (me && me.guest) return;                                     // guests don't see the league
     const card = $('pollCard');
     const since = new Date(Date.now() - 7 * 864e5).toISOString();
     const { data: polls, error } = await db.from('polls').select('*').order('created_at', { ascending: false });
@@ -3285,6 +3302,7 @@
   let calMonth = null, calOpen = false, calItems = [];
   const isoDay = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   async function loadCalendar() {
+    if (me && me.guest) return;                                     // guests don't see the league
     const card = $('calCard');
     const [eR, pR] = await Promise.all([
       db.from('events').select('id, name, event_date, start_time, venue, status, is_final').neq('status', 'cancelled'),
@@ -3346,6 +3364,7 @@
 
   // ---- After the night: who won what (shows for 3 days after the event) ----
   async function loadPrizeCard() {
+    if (me && me.guest) return;                                     // guests don't see the league
     const card = $('prizeCard');
     const since = new Date(Date.now() - 3 * 864e5); const iso = since.getFullYear() + '-' + String(since.getMonth() + 1).padStart(2, '0') + '-' + String(since.getDate()).padStart(2, '0');
     const { data: evs } = await db.from('events').select('*').eq('status', 'completed').gte('event_date', iso).order('event_date', { ascending: false }).limit(1);
@@ -3428,7 +3447,7 @@
     if (error) { box.innerHTML = '<p class="empty">Couldn’t load the event: ' + esc(error.message) + '</p>'; return; }
     if (!events || !events.length) {
       currentEvent = null;
-      box.innerHTML = '<p class="empty">' + T.noEvent + '</p>';
+      box.innerHTML = '<p class="empty">' + (me && me.guest ? 'Your game has finished, or it hasn\u2019t been set up yet. Thanks for playing, partner!' : T.noEvent) + '</p>';
       return;
     }
     currentEvent = events[0];
@@ -3516,7 +3535,7 @@
     if (myReply === 'in') {
       mySeat = '<div class="my-seat' + (myPaid ? ' ok' : '') + '">' + (myPaid
         ? '🤠 <b>Your seat is confirmed.</b> See you at the table.'
-        : '⏳ <b>Seat held.</b> Pay your buy-in to confirm it. Alex or Phill will tick you off once it lands.') + '</div>';
+        : '⏳ <b>Seat held.</b> Pay your buy-in to confirm it. ' + whoTicks() + ' will tick you off once it lands.') + '</div>';
     } else if (full && !closed) {
       mySeat = '<div class="my-seat">All seats are taken. Tap <b>' + T.maybe + '</b> and you\u2019ll hear if one opens up.</div>';
     }
@@ -3529,7 +3548,8 @@
       (ev.status === 'upcoming' ? '<div class="cal-add"><button type="button" id="calIcs">📅 Add to calendar</button><a id="calGoogle" href="' + esc(googleCalUrl(ev)) + '" target="_blank" rel="noopener">Google Calendar</a></div>' : '') +
       formatBox(ev) +
       (ev.notes ? '<div class="ev-notes">' + esc(ev.notes) + '</div>' : '') +
-      (ev.is_test ? '<div class="test-ev">🧪 <b>Test event.</b> Only Overseers can see it, alerts only go to Overseers, and results won’t count in the league.</div>' : '') +
+      (ev.is_test ? (me && me.guest ? '<div class="test-ev">🎄 <b>Friendly game.</b> Just for fun: nothing here counts towards the Gunslinger league.</div>'
+        : '<div class="test-ev">🧪 <b>Test event.</b> Only Overseers (and anyone with its guest code) can see it, alerts only go to Overseers, and results won’t count in the league.</div>') : '') +
       (ev.host_id && ev.host_id === me.id && ev.status === 'upcoming' ? '<div class="host-edit"><span>🏠 You’re hosting this one.</span><button type="button" id="hostEdit">✏️ Edit the details</button></div>' : '') +
       placeLine +
       (closed ? '<div class="closed-banner">' + (ev.is_final ? '🏆 The Last Draw: seats are reserved for the finalists. Can\u2019t make it? Tell Alex or Phill.' : '🚫 Registration is closed. You can still pull out if you need to.') + '</div>' : '') +
@@ -3992,14 +4012,14 @@
     if (winner) {
       html += '<div class="live-winner">' + avatarHtml(winner, 64) + '<div><span class="lw-k">🏆 Winner</span><b>' + esc(people[winner]?.display_name || 'Player') + '</b>' +
         '<span class="lw-s">' + (kos[winner] ? kos[winner] + ' knockout' + (kos[winner] === 1 ? '' : 's') + ' · ' : '') + 'last of ' + field.length + ' players</span></div></div>' +
-        (admin ? '' : '<p class="st-sub" style="text-align:center">Prizes show here once Alex or Phill confirm the results.</p>');
+        (admin ? '' : '<p class="st-sub" style="text-align:center">Prizes show here once ' + whoTicks() + ' confirm' + (me && me.guest ? 's' : '') + ' the results.</p>');
     }
 
     // Re-buy status
     if (hasRb) {
       const addons = ev.addon_allowed !== false;
       if (ev.rebuys_closed) html += '<div class="live-rb closed">' + (canRebuy(ev) ? 'Re-buys' + (addons ? ' and add-ons' : '') : 'Add-ons') + ' are closed</div>';
-      else if (rebuysOpen(ev)) html += '<div class="live-rb"><span>🔁 Re-buys open' + (levelText(ev) ? ' till <b>' + esc(levelText(ev)) + '</b>' : ' until an Overseer closes them') + (addons ? ' · add-ons too' : '') + '</span></div>';
+      else if (rebuysOpen(ev)) html += '<div class="live-rb"><span>🔁 Re-buys open' + (levelText(ev) ? ' till <b>' + esc(levelText(ev)) + '</b>' : (me && me.guest ? ' until the organiser closes them' : ' until an Overseer closes them')) + (addons ? ' · add-ons too' : '') + '</span></div>';
       else if (canRebuy(ev)) html += '<div class="live-rb closed">Re-buys are closed' + (addons ? ' · add-ons still open' : '') + '</div>';
       else html += '<div class="live-rb">Freeze-out: no re-buys' + (addons ? ' · add-ons open' : '') + '</div>';
     }
@@ -4086,7 +4106,7 @@
       '<div class="ls-btns">' + (canRb ? '<button type="button" class="go" data-ls="rebuy">🔁 Re-buy' + (price != null ? ' ' + money(price) : '') + '</button>' : '') +
       '<button type="button" class="' + (canRb ? '' : 'go') + '" data-ls="final">' + (sh.pid === me.id ? 'I’m out for good' : 'Out for good') + '</button>' +
       '<button type="button" data-ls="back">Back</button></div>' +
-      (canRb ? '<p class="ls-p small">A re-buy is sent to Alex and Phill. Pay it, and it counts once they approve it.</p>' : '') + '</div>';
+      (canRb ? '<p class="ls-p small">' + (me && me.guest ? 'A re-buy is sent to the organiser. Pay it, and it counts once they approve it.' : 'A re-buy is sent to Alex and Phill. Pay it, and it counts once they approve it.') + '</p>' : '') + '</div>';
   }
 
   // ---- Big clock: the clock filling the screen, for a phone or iPad propped up on the table ----
@@ -4298,7 +4318,7 @@
     if (pending) {
       const price = pending.kind === 'addon' ? adPrice : rbPrice;
       return html + '<div class="rb-pending">⏳ <b>' + (pending.kind === 'addon' ? 'Add-on' : 'Re-buy') + ' requested.</b> Pay ' +
-        (price != null ? money(price) : 'it') + ' now. Alex or Phill approve it once the money lands.</div>' +
+        (price != null ? money(price) : 'it') + ' now. ' + whoTicks() + (me && me.guest ? ' approves' : ' approve') + ' it once the money lands.</div>' +
         (link ? '<a class="btn pay-monzo" target="_blank" rel="noopener" href="' + esc(monzoFor(link, price)) + '">Pay ' + (price != null ? money(price) + ' ' : '') + 'with Monzo</a>' : '') +
         '<button type="button" class="textlink" id="rbCancel" data-id="' + pending.id + '">Cancel the request</button></div>';
     }
@@ -4312,7 +4332,7 @@
       (ev.addon_allowed !== false ? '<button type="button" class="btn secondary small" data-ask="addon"' + (canAddon ? '' : ' disabled') + '>➕ Request add-on' + (adPrice != null ? ' ' + money(adPrice) : '') + '</button>' : '') +
       '</div>' + (noRb ? '' : rbTimeUp ? '<p class="pz-wait">Re-buys are closed.' + (ev.addon_allowed !== false ? ' Add-ons are still open.' : '') + '</p>'
         : atLimit ? '<p class="pz-wait">You\u2019ve used all ' + ev.rebuy_limit + ' re-buy' + (ev.rebuy_limit === 1 ? '' : 's') + '.</p>' : '');
-    html += '<p class="pz-wait">' + (live && !noRb && !rbTimeUp ? 'Busted? Tap <b>💀 I\u2019m out</b> on the live table to re-buy. ' : '') + 'Tap to send a request to Alex and Phill, then pay. It counts once they approve it.</p>';
+    html += '<p class="pz-wait">' + (live && !noRb && !rbTimeUp ? 'Busted? Tap <b>💀 I\u2019m out</b> on the live table to re-buy. ' : '') + 'Tap to send a request to ' + (me && me.guest ? 'the organiser' : 'Alex and Phill') + ', then pay. It counts once they approve it.</p>';
     html += '<div id="rbMsg" class="saved"></div></div>';
     return html;
   }
@@ -4328,7 +4348,7 @@
     document.querySelectorAll('[data-ask]').forEach(b => b.onclick = async () => {
       const kind = b.dataset.ask;
       const price = kind === 'addon' ? (ev.addon_price ?? ev.buy_in) : (ev.rebuy_price ?? ev.buy_in);
-      if (!confirm('Request ' + (kind === 'addon' ? 'an add-on' : 'a re-buy') + (price != null ? ' for ' + money(price) : '') + '? Alex and Phill will be told, and it counts once they approve it.')) return;
+      if (!confirm('Request ' + (kind === 'addon' ? 'an add-on' : 'a re-buy') + (price != null ? ' for ' + money(price) : '') + '? ' + (me && me.guest ? 'The organiser' : 'Alex and Phill') + ' will be told, and it counts once they approve it.')) return;
       b.disabled = true;
       const { error } = await db.from('event_entries').insert({ event_id: ev.id, player_id: me.id, kind });
       if (error) { $('rbMsg').textContent = 'Couldn\u2019t send: ' + error.message; $('rbMsg').className = 'saved err'; b.disabled = false; return; }
@@ -4387,7 +4407,7 @@
     const paid = mine && mine.paid;
     return '<div class="paybox' + (paid ? ' is-paid' : '') + '">' +
       '<div class="pay-head">💷 ' + (amount ? 'Buy-in ' + amount : 'Pay your buy-in') + '</div>' +
-      '<div class="pay-status">' + (paid ? '✓ <b>Paid</b>, thanks partner!' : 'Not marked as paid yet. Alex or Phill will tick you off once it lands.') + '</div>' +
+      '<div class="pay-status">' + (paid ? '✓ <b>Paid</b>, thanks partner!' : 'Not marked as paid yet. ' + whoTicks() + ' will tick you off once it lands.') + '</div>' +
       (paid ? '' :
         (link ? '<a class="btn pay-monzo" href="' + esc(link) + '" target="_blank" rel="noopener">Pay with Monzo</a>' : '') +
         (hasBank ? '<button id="bankToggle" class="textlink" type="button">' + (link ? 'Can\u2019t use Monzo? Pay by bank transfer' : 'Show bank details') + '</button>' +
@@ -4488,6 +4508,7 @@
   }
 
   async function loadLeague() {
+    if (me && me.guest) return;                                     // guests don't see the league
     await loadFee();
     const box = $('tableBody');
     const [settingsRes, tableRes, resultsRes] = await Promise.all([
@@ -4636,7 +4657,7 @@
     setBusy(e.target, true, 'Checking code…');
     const { data: codeOk, error: codeErr } = await db.rpc('check_invite_code', { code_to_check: code });
     if (codeErr) { setBusy(e.target, false); return showMsg(friendlyError(codeErr)); }
-    if (!codeOk) { setBusy(e.target, false); return showMsg("That invite code isn't right. Check with Alex or Phill."); }
+    if (!codeOk) { setBusy(e.target, false); return showMsg("That invite code isn't right. Check with whoever gave it to you."); }
 
     setBusy(e.target, true, 'Creating account…');
     const { data, error } = await db.auth.signUp({
@@ -5834,6 +5855,7 @@
   let messagesList = [];
   const lastRead = () => { try { return localStorage.getItem('ppl_msgs_read') || ''; } catch (_) { return ''; } };
   async function loadMessages() {
+    if (me && me.guest) return;                                     // guests don't see the league
     const { data, error } = await db.from('messages').select('*').order('created_at', { ascending: false }).limit(50);
     if (error) { $('msgList').innerHTML = '<p class="empty">Messages aren\u2019t set up yet.</p>'; $('msgDot').classList.add('hidden'); return; }
     messagesList = data || [];

@@ -352,6 +352,11 @@
         <textarea id="evNotes" placeholder="e.g. Bring cash. Doors open 7pm."></textarea>
         <label class="check"><input id="evClosed" type="checkbox"> <span>Registration closed <span class="opt">(players can only pull out)</span></span></label>
         <label class="check test-check"><input id="evTest" type="checkbox"> <span>🧪 Test event <span class="opt">(only Overseers can see it, alerts only go to Overseers, results don’t count in the league)</span></span></label>
+        <div id="evGuestWrap" class="hidden guest-wrap">
+          <label for="evGuest">🎟️ Guest code <span class="opt">(optional: friends outside the league sign up with this and see only this game)</span></label>
+          <input id="evGuest" type="text" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. XMAS-GAME">
+          <p class="hint">6 to 30 letters or numbers. Leave empty for no guests. Guests never see the league, and the game doesn’t count.</p>
+        </div>
         <div id="evStatusWrap" class="hidden">
           <label for="evStatus">Status</label>
           <select id="evStatus">
@@ -1045,6 +1050,7 @@
     $('evSave').textContent = 'Create event'; $('evSave').dataset.label = '';
     $('evStatusWrap').classList.add('hidden');
     $('evCancelEdit').classList.add('hidden');
+    $('evGuest').value = ''; paintGuest();
     $('evDelete')?.remove();
   }
 
@@ -1062,6 +1068,9 @@
     $('evMax').value = ev.max_players ?? '';
     $('evClosed').checked = !!ev.registration_closed;
     $('evTest').checked = !!ev.is_test;
+    $('evGuest').value = '';
+    if (guestReady && ev.is_test) db.rpc('event_guest_code', { p_event: ev.id }).then(({ data }) => { if ($('evId').value === String(ev.id)) $('evGuest').value = data || ''; });
+    paintGuest();
     setSeg('evFormat', ev.format || 'freezeout');
     setSeg('evMulti', ev.multi_table ? '1' : '0'); $('evFinalAt').value = ev.final_table_size ?? 9;
     setSeg('evRebuyLimit', ev.rebuy_limit ?? '');
@@ -1147,18 +1156,26 @@
       pay_link: $('evPay').value.trim() || null
     };
     if (row.pay_link && !/^https:\/\//i.test(row.pay_link)) return msg('evMsg', 'The Monzo link should start with https://');
+    const guestCode = guestReady && testReady && $('evTest').checked ? $('evGuest').value.trim().toUpperCase() : '';
+    if (guestCode && !/^[A-Z0-9-]{6,30}$/.test(guestCode)) return msg('evMsg', 'A guest code needs 6 to 30 letters or numbers, no spaces.');
     const id = $('evId').value;
     if (id) row.status = $('evStatus').value;
 
     busy($('evSave'), true, 'Saving…');
-    const { error } = id
-      ? await db.from('events').update(row).eq('id', Number(id))
-      : await db.from('events').insert(row);
+    let { data: saved, error } = id
+      ? await db.from('events').update(row).eq('id', Number(id)).select('id').maybeSingle()
+      : await db.from('events').insert(row).select('id').maybeSingle();
+    let guestNote = '';
+    if (!error && guestReady && saved) {                      // part 32: the guest code lives apart from the event
+      const r = await db.rpc('set_guest_code', { p_event: saved.id, p_code: guestCode });
+      if (r.error) guestNote = ' But the guest code wasn’t saved: ' + r.error.message;
+      else if (guestCode) guestNote = ' 🎟️ Guests sign up at poker-premier-league.github.io with the code ' + guestCode + '.';
+    }
     busy($('evSave'), false);
     if (error) return msg('evMsg', 'Couldn’t save: ' + error.message);
 
     resetEventForm();
-    msg('evMsg', id ? '✓ Event updated' : '✓ Event created. It’s now showing on the home page.', 'ok');
+    msg('evMsg', (id ? '✓ Event updated.' : row.is_test ? '✓ Test event created.' : '✓ Event created. It’s now showing on the home page.') + guestNote, guestNote.startsWith(' But') ? 'error' : 'ok');
     await loadEvents();
   };
 
@@ -1697,9 +1714,13 @@
 
   // ================= TEST MODE (part 30) =================
   let testReady = false;          // part 30 has been run
+  let guestReady = false;         // part 32 has been run (guest codes)
+  function paintGuest() { $('evGuestWrap').classList.toggle('hidden', !(guestReady && testReady && $('evTest').checked)); }
+  $('evTest').addEventListener('change', paintGuest);
   async function loadTestMode() {
     const { data, error } = await db.from('league_settings').select('test_mode').maybeSingle();
     testReady = !error && !!data && ('test_mode' in data);
+    db.rpc('event_guest_code', { p_event: 0 }).then(({ error: ge }) => { guestReady = !ge; paintGuest(); });
     if (!testReady) { $('testModeCard').classList.add('hidden'); $('evTest').closest('label').classList.add('hidden'); return; }
     setSeg('testModeSeg', data.test_mode ? '1' : '0'); paintTestBanner(data.test_mode);
   }
