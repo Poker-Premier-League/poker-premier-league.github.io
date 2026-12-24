@@ -1735,6 +1735,58 @@
   }
   .test-banner { display: block; max-width: 560px; margin: 0 auto 10px; padding: 10px 14px; border-radius: 12px; background: #4b2a8a; color: #fff;
     font: 600 14px 'Inter', sans-serif; text-align: center; text-decoration: none; }
+  /* ===== The street behind the logo, the game poster and the league podium ===== */
+  .scene { position: absolute; top: 0; left: 0; right: 0; height: 560px; z-index: 0; overflow: hidden; pointer-events: none; }
+  .scene i { position: absolute; top: 0; left: 50%; width: 100%; min-width: 390px; max-width: 760px; height: 100%; margin-left: 0; transform: translateX(-50%); background: url(gpl-street.webp) 50% 0 / 100% auto no-repeat; -webkit-mask-image: linear-gradient(180deg, #000 0, #000 45%, transparent 76%); mask-image: linear-gradient(180deg, #000 0, #000 45%, transparent 76%); }
+  .scene::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(180deg, rgba(30,15,7,.92) 0, rgba(30,15,7,.30) 46px, rgba(30,15,7,.05) 130px, rgba(30,15,7,.55) 260px, rgba(34,17,9,.75) 380px, rgba(34,17,9,0) 560px); }
+  @media (min-width: 761px) { .scene { left: 50%; right: auto; width: 940px; margin-left: -470px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30%, #000 70%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 30%, #000 70%, transparent 100%); }
+    .scene i { max-width: none; background-position: 50% -60px; } }
+  body.soon-mode .scene { display: none; }
+  .theme-gpl header { position: relative; }
+  .theme-gpl header::before { content: ''; position: absolute; left: 50%; top: -20px; width: 340px; height: 300px; margin-left: -170px; background: radial-gradient(closest-side, rgba(255,214,150,.55), rgba(244,154,92,.18) 55%, rgba(244,154,92,0)); }
+  .theme-gpl header > * { position: relative; }
+  .theme-gpl .tagline { text-shadow: 0 1px 6px rgba(20,8,3,.9); color: #FBC891; }
+  .theme-gpl .floaters { opacity: .35; }
+  .ev-hero { position: relative; margin: 0 -20px 16px; padding: 18px 20px 16px; min-height: 236px; overflow: hidden; background: #2A1408 url(gpl-poster.webp) 78% 0 / auto 128% no-repeat; color: #F6EAD5; display: flex; flex-direction: column; justify-content: flex-end; box-shadow: inset 0 1px 0 rgba(251,200,145,.5), inset 0 -1px 0 rgba(20,8,3,.6); }
+  .ev-hero::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, rgba(24,10,4,.80) 0, rgba(24,10,4,.50) 42%, rgba(24,10,4,0) 72%), linear-gradient(0deg, rgba(24,10,4,.70) 0, rgba(24,10,4,0) 50%); }
+  .ev-hero > * { position: relative; }
+  @media (min-width: 440px) { .ev-hero { background-size: cover; background-position: 50% 8%; min-height: 270px; } }
+  .ev-hero .ev-name { color: #FBC891; font-size: 15px; max-width: 62%; margin: 0 0 4px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+  .theme-gpl .ev-hero .ev-date { color: #FFF6E6; font-size: 36px; line-height: 1.04; max-width: 66%; text-shadow: 0 2px 0 #8A3512, 0 4px 14px rgba(0,0,0,.6); }
+  .evc { display: flex; gap: 8px; margin-top: 14px; }
+  .evc span { min-width: 58px; padding: 7px 6px 6px; border-radius: 10px; background: rgba(20,8,3,.78); border: 1px solid rgba(251,200,145,.45); text-align: center; }
+  .evc b { display: block; font: 400 25px/1 'Anton', Impact, sans-serif; color: #FBC891; font-variant-numeric: tabular-nums; }
+  .evc small { display: block; margin-top: 4px; font: 500 11px 'Oswald', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: rgba(246,234,213,.85); }
+  .evc .now { padding: 9px 14px; font: 600 16px 'Oswald', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #FBC891; }
+  .posse { display: flex; align-items: center; margin: 0 0 12px; }
+  .posse .av { margin-left: -9px; border: 2px solid #FBF3E4; box-shadow: 0 2px 5px rgba(58,32,19,.35); box-sizing: content-box; }
+  .posse .av:first-child { margin-left: 0; }
+  .posse em { font-style: normal; font-size: 14px; font-weight: 600; margin-left: 10px; color: #3A2013; }
+  .lg-top { position: relative; display: flex; align-items: flex-end; gap: 6px; margin: 6px -20px 18px; padding: 26px 14px 0; background: radial-gradient(ellipse 70% 90% at 50% 20%, #A3481B, #3B1B0D 62%, #1E0F07); overflow: hidden; }
+  .lg-top button { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; color: #F6EAD5; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+  .lg-top .ring { position: relative; padding: 4px; border-radius: 50%; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+  .lg-top .av { display: flex; border: 2px solid #1E0F07; box-shadow: none; }
+  .lg-top .g1 .ring { background: conic-gradient(from 30deg, #FFE9B8, #C98A26, #FFF1CC, #B8791C, #FFE09A, #C98A26, #FFE9B8); }
+  .lg-top .g2 .ring { background: conic-gradient(from 30deg, #FFFFFF, #8D949C, #F2F5F7, #7D858E, #E4E9EC, #8D949C, #FFFFFF); }
+  .lg-top .g3 .ring { background: conic-gradient(from 30deg, #FFD9B5, #9A5426, #F2B480, #84451D, #E9A66F, #9A5426, #FFD9B5); }
+  .lg-top .who { max-width: 100%; border: 0; padding: 0; margin: 8px 0 7px; font: 600 15px 'Oswald', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lg-top .step { width: 100%; padding: 8px 2px 10px; border-radius: 10px 10px 0 0; color: #2A1408; text-align: center; box-shadow: inset 0 2px 0 rgba(255,255,255,.6); }
+  .lg-top .step b { display: block; font: 400 27px/1 'Anton', Impact, sans-serif; }
+  .lg-top .step small { display: block; margin-top: 5px; font-size: 13px; font-weight: 700; }
+  .lg-top .g1 .step { min-height: 92px; background: linear-gradient(180deg, #FFE3A3, #E0A23A 60%, #B87A1F); }
+  .lg-top .g2 .step { min-height: 72px; background: linear-gradient(180deg, #F4F6F8, #B9C0C7 60%, #8F979F); }
+  .lg-top .g3 .step { min-height: 58px; background: linear-gradient(180deg, #F3BF94, #C27C48 60%, #95562A); }
+  .theme-gpl .btn, .replies button, .ev-pick button, .lg-top button { transition: transform .12s; }
+  .theme-gpl .btn:active, .replies button:active, .ev-pick button:active, .lg-top button:active { transform: scale(.97); }
+  @media (prefers-reduced-motion: no-preference) {
+    .panel.enter > .card { animation: cardIn .42s cubic-bezier(.2,.8,.3,1) both; }
+    .panel.enter > .card:nth-of-type(2) { animation-delay: .06s; } .panel.enter > .card:nth-of-type(n+3) { animation-delay: .12s; }
+    .lg-top.rise .step { transform-origin: 50% 100%; animation: stepUp .6s cubic-bezier(.2,.8,.3,1) both; }
+    .lg-top.rise .g2 .step { animation-delay: .12s; } .lg-top.rise .g1 .step { animation-delay: .26s; }
+  }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @keyframes stepUp { from { transform: scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
   .ev-pick { display: flex; gap: 8px; margin: 0 0 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .ev-pick.hidden { display: none; }
   .ev-pick button { flex: 1 1 0; min-width: 132px; min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 1.5px solid rgba(58,32,19,.22); background: rgba(58,32,19,.05); color: #3A2013; text-align: left; cursor: pointer; font-family: inherit; }
@@ -1769,6 +1821,7 @@
     <symbol id="i-heart" viewBox="0 0 40 40"><path d="M20 36C8 27 3 21 3 14a9 9 0 0 1 17-4 9 9 0 0 1 17 4c0 7-5 13-17 22z" fill="#c4572a"/></symbol>
   </defs>
 </svg>
+<div class="scene" aria-hidden="true"><i></i></div>
 <div id="floaters" class="floaters" aria-hidden="true"></div>
 <div class="tumbleweed" aria-hidden="true">
   <svg viewBox="0 0 64 64"><g fill="none" stroke="#8a6a3a" stroke-width="1.6" stroke-linecap="round" opacity="0.9">
@@ -2415,6 +2468,7 @@
       b.setAttribute('aria-selected', on);
     });
     TABS.forEach(t => $('panel-' + t).classList.toggle('hidden', t !== name));
+    const pn = $('panel-' + name); pn.classList.add('enter'); clearTimeout(pn._en); pn._en = setTimeout(() => pn.classList.remove('enter'), 900);
     const hashPlayer = (location.hash.match(/player=([\w-]+)/) || [])[1];
     const wanted = $('histWho').value || hashPlayer;
     const playerPart = (name === 'results' && wanted) ? '/player=' + wanted : '';
@@ -3465,6 +3519,15 @@
     await renderEvent();
   }
   let pickedEvent = null;
+  function paintCountdown() {                                      // days, hours and minutes to the first card
+    const el = $('evCount'), ev = currentEvent; if (!el || !ev) return;
+    const t = ev.start_time || ev.arrival_time, ms = new Date(ev.event_date + 'T' + (t ? t.slice(0, 5) : '19:00') + ':00') - Date.now();
+    if (ms <= 0 || !t && ev.event_date === todayStr()) { el.innerHTML = '<span class="now">Tonight\u2019s the night</span>'; return; }
+    const m = Math.floor(ms / 60000), cell = (n, w) => '<span><b>' + n + '</b><small>' + w + (n === 1 ? '' : 's') + '</small></span>';
+    const html = cell(Math.floor(m / 1440), 'day') + cell(Math.floor(m / 60) % 24, 'hour') + cell(m % 60, 'min');
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+  setInterval(paintCountdown, 15000);
   function paintEventPick(list) {
     const bar = $('eventPick');
     bar.classList.toggle('hidden', list.length < 2);
@@ -3600,11 +3663,14 @@
         '<details class="ev-more" id="evMore"' + (evMoreOpen ? ' open' : '') + '><summary>📋 Event details, replies and payments</summary>' +
           detailsHtml + chatHtml + '</details>';
     } else {
+      const riders = groups.in;
       $('eventBody').innerHTML =
-        (ev.name ? '<p class="ev-name">' + esc(ev.name) + '</p>' : '') +
-        '<p class="ev-date">' + niceDate(ev.event_date, true) + '</p>' +
+        '<div class="ev-hero">' + (ev.name ? '<p class="ev-name">' + esc(ev.name) + '</p>' : '') +
+        '<p class="ev-date">' + niceDate(ev.event_date, true) + '</p><div class="evc" id="evCount" role="timer" aria-label="Time until the game"></div></div>' +
+        (riders.length ? '<div class="posse">' + riders.slice(0, 7).map(r => avatarHtml(r.player_id, 34)).join('') + '<em>' + (riders.length > 7 ? '+' + (riders.length - 7) + ' more ' : '') + 'riding in</em></div>' : '') +
         detailsHtml + seatHtml + liveHtml + moneyHtml + chatHtml;
     }
+    paintCountdown();
     // Move the card to the top of the lobby on game night, and put it back afterwards
     const card = $('eventCard'), panel = $('panel-lobby');
     if (gameNight && panel.firstElementChild !== card) panel.insertBefore(card, panel.firstElementChild);
@@ -4597,6 +4663,12 @@
       html += notYet.map(rowHtml).join('');
     }
     html += '</tbody></table>';
+    const top = qualified.filter(p => pts(p.league_points) > 0).slice(0, 3);
+    if (top.length === 3) {                                         // the podium: 2nd, 1st, 3rd
+      const col = (p, g) => '<button type="button" class="g' + g + '" data-top="' + p.player_id + '" aria-label="' + ordinal(p.rank) + ': ' + esc(p.display_name) + '"><span class="ring">' + avatarHtml(p.player_id, g === 1 ? 82 : 62) + '</span>' +
+        '<span class="who">' + esc(p.player_id === me.id ? 'You' : p.display_name) + '</span><span class="step"><b>' + (p.shared ? '=' : '') + p.rank + '</b><small>' + pts(p.league_points).toFixed(2) + ' pts</small></span></button>';
+      html = '<div class="lg-top rise">' + col(top[1], 2) + col(top[0], 1) + col(top[2], 3) + '</div>' + html;
+    }
     if (!qualified.length) html = '<p class="empty">Nobody has qualified yet. Players need ' + st.min_events + ' events.</p>' + html;
     box.innerHTML = html;
     renderFinal(qualified, st);
@@ -4605,6 +4677,7 @@
     renderReview();
 
     const byId = {}; rows.forEach(p => byId[p.player_id] = p);
+    box.querySelectorAll('[data-top]').forEach(b => b.onclick = () => { const tr = box.querySelector('tr.player[data-id="' + b.dataset.top + '"]'); if (tr) { tr.click(); tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
     box.querySelectorAll('tr.player').forEach(tr => {
       tr.onclick = () => {
         const next = tr.nextElementSibling;
