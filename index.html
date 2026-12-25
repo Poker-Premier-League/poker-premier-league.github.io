@@ -1737,11 +1737,17 @@
     font: 600 14px 'Inter', sans-serif; text-align: center; text-decoration: none; }
   /* ===== The street behind the logo, the game poster and the league podium ===== */
   .scene { position: absolute; top: 0; left: 0; right: 0; height: 560px; z-index: 0; overflow: hidden; pointer-events: none; }
-  .scene i { position: absolute; top: 0; left: 50%; width: 100%; min-width: 390px; max-width: 760px; height: 100%; margin-left: 0; transform: translateX(-50%); background: url(gpl-street.webp) 50% 0 / 100% auto no-repeat; -webkit-mask-image: linear-gradient(180deg, #000 0, #000 45%, transparent 76%); mask-image: linear-gradient(180deg, #000 0, #000 45%, transparent 76%); }
+  .scene i { position: absolute; top: 0; left: 50%; width: 100%; min-width: 390px; max-width: 760px; height: 100%; margin-left: 0; transform: translateX(-50%); background: 50% 0 / 100% auto no-repeat; background-image: var(--s, url(gpl-street.webp)); -webkit-mask-image: linear-gradient(180deg, #000 0, #000 45%, transparent 76%); mask-image: linear-gradient(180deg, #000 0, #000 45%, transparent 76%); }
   .scene::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
     background: linear-gradient(180deg, rgba(30,15,7,.92) 0, rgba(30,15,7,.30) 46px, rgba(30,15,7,.05) 130px, rgba(30,15,7,.55) 260px, rgba(34,17,9,.75) 380px, rgba(34,17,9,0) 560px); }
-  @media (min-width: 761px) { .scene { left: 50%; right: auto; width: 940px; margin-left: -470px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30%, #000 70%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 30%, #000 70%, transparent 100%); }
-    .scene i { max-width: none; background-position: 50% -60px; } }
+  @media (min-width: 600px) {                                  /* iPads and laptops: a wide picture, edge to edge */
+    .scene { height: 680px; }
+    .scene i { max-width: none; background-size: cover; background-position: 50% 20%; background-image: var(--w, url(gpl-wide-street.webp)); -webkit-mask-image: linear-gradient(180deg, #000 0, #000 48%, transparent 100%); mask-image: linear-gradient(180deg, #000 0, #000 48%, transparent 100%); }
+    .scene::after { background: linear-gradient(180deg, rgba(30,15,7,.92) 0, rgba(30,15,7,.35) 46px, rgba(30,15,7,.08) 130px, rgba(30,15,7,.22) 300px, rgba(34,17,9,.62) 480px, rgba(34,17,9,0) 680px); }
+    .theme-gpl .floaters { opacity: .16; }
+    #panel-results > .sec-head { max-width: 560px; margin-left: auto; margin-right: auto; }
+    body.theme-gpl { background: radial-gradient(ellipse 120% 80% at 50% 120%, rgba(0,0,0,0.6), rgba(0,0,0,0) 60%), linear-gradient(180deg, #4A2A19 0%, #2E180D 42%, #1E0F07 100%); background-color: #1E0F07; }
+  }
   body.soon-mode .scene { display: none; }
   .theme-gpl header { position: relative; }
   .theme-gpl header::before { content: ''; position: absolute; left: 50%; top: -20px; width: 340px; height: 300px; margin-left: -170px; background: radial-gradient(closest-side, rgba(255,214,150,.55), rgba(244,154,92,.18) 55%, rgba(244,154,92,0)); }
@@ -2501,11 +2507,11 @@
   let sceneNow = 'street', artQueued = false;
   function paintScene(tab) {
     const want = SCENES[tab] || 'street'; if (want === sceneNow) return; sceneNow = want;
-    const im = new Image(), src = 'gpl-' + want + '.webp';
+    const im = new Image(), wide = matchMedia('(min-width: 600px)').matches, src = 'gpl-' + (wide ? 'wide-' : '') + want + '.webp';
     im.onload = () => {
       if (sceneNow !== want) return;
       const box = document.querySelector('.scene'), old = [...box.children], i = document.createElement('i');
-      i.style.backgroundImage = 'url(' + src + ')'; i.className = 'in'; box.appendChild(i);
+      i.style.setProperty('--s', 'url(gpl-' + want + '.webp)'); i.style.setProperty('--w', 'url(gpl-wide-' + want + '.webp)'); i.className = 'in'; box.appendChild(i);
       setTimeout(() => old.forEach(o => o.remove()), 750);
     };
     im.src = src;
@@ -2520,7 +2526,7 @@
     });
     TABS.forEach(t => $('panel-' + t).classList.toggle('hidden', t !== name));
     paintScene(name);
-    if (!artQueued) { artQueued = true; setTimeout(() => { tbl3d(); Object.values(SCENES).forEach(n => { new Image().src = 'gpl-' + n + '.webp'; }); }, 2500); }
+    if (!artQueued) { artQueued = true; setTimeout(() => { tbl3d(); Object.values(SCENES).forEach(n => { new Image().src = 'gpl-' + (matchMedia('(min-width: 600px)').matches ? 'wide-' : '') + n + '.webp'; }); }, 2500); }
     const pn = $('panel-' + name); pn.classList.add('enter'); clearTimeout(pn._en); pn._en = setTimeout(() => pn.classList.remove('enter'), 900);
     const hashPlayer = (location.hash.match(/player=([\w-]+)/) || [])[1];
     const wanted = $('histWho').value || hashPlayer;
